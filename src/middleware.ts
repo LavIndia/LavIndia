@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getToken } from "next-auth/jwt";
 import { isBlockedBot, getClientIp } from "@/lib/bot-protection";
+import { readSessionToken } from "@/lib/session-token";
 
 export default async function middleware(req: NextRequest) {
   const { nextUrl } = req;
@@ -11,10 +11,7 @@ export default async function middleware(req: NextRequest) {
     return new NextResponse("Forbidden", { status: 403 });
   }
 
-  const token = await getToken({
-    req,
-    secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET,
-  });
+  const token = await readSessionToken(req);
   const isLoggedIn = !!token;
   const userRole = token?.role;
 

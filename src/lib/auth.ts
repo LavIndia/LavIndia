@@ -7,6 +7,7 @@ import bcrypt from "bcryptjs";
 import { z } from "zod";
 import { getDeviceInfoFromHeaders } from "@/lib/device-info";
 import { verifyOtp } from "@/lib/otp-store";
+import { readSessionToken } from "@/lib/session-token";
 
 // Extend the session types
 declare module "next-auth" {
@@ -220,9 +221,20 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return false; // Reject unverified Google emails
         }
 
+        const { headers } = await import("next/headers");
+        const requestHeaders = await headers();
+
+        // While someone is signed in, Auth.js attaches a new Google account to
+        // *their* user, so a second person on that browser would permanently
+        // gain access to the first person's account. Only the same email may
+        // continue; anyone else has to log out first.
+        const current = await readSessionToken({ headers: requestHeaders });
+        if (current && current.email?.toLowerCase() !== profile?.email?.toLowerCase()) {
+          return false;
+        }
+
         if (user.id) {
-          const { headers } = await import("next/headers");
-          await recordLoginEvent(user.id, { headers: await headers() });
+          await recordLoginEvent(user.id, { headers: requestHeaders });
         }
       }
 
