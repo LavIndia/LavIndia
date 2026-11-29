@@ -7,6 +7,8 @@ import React, {
   useMemo,
   useState,
 } from "react";
+import { useSession } from "next-auth/react";
+import { cartFor, guestOr, saveCart, type Cart } from "./cart-storage";
 
 export type CartItem = {
   id: string;
@@ -31,39 +33,20 @@ type CartState = {
 
 const CartContext = createContext<CartState | null>(null);
 
-const STORAGE_KEY = "lavishindia_cart_v1";
-
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [isHydrated, setIsHydrated] = useState(false);
+  const { data: session, status } = useSession();
+  const owner = status === "loading" ? null : guestOr(session?.user?.id);
+  const [cart, setCart] = useState<Cart>({ owner: null, items: [] });
+  const { items } = cart;
+  const setItems = (change: (prev: CartItem[]) => CartItem[]) =>
+    setCart((prev) => ({ ...prev, items: change(prev.items) }));
 
-  // Hydrate from localStorage
+  // Switch carts whenever the person signed in changes.
   useEffect(() => {
-    try {
-      const raw =
-        typeof window !== "undefined"
-          ? window.localStorage.getItem(STORAGE_KEY)
-          : null;
-      if (raw) {
-        const parsed = JSON.parse(raw) as CartItem[];
-        if (Array.isArray(parsed)) setItems(parsed);
-      }
-    } catch {
-      // ignore parse errors
-    } finally {
-      setIsHydrated(true);
-    }
-  }, []);
+    if (owner) setCart((prev) => cartFor(owner, prev));
+  }, [owner]);
 
-  // Persist to localStorage
-  useEffect(() => {
-    if (!isHydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-    } catch {
-      // ignore
-    }
-  }, [items, isHydrated]);
+  useEffect(() => saveCart(cart), [cart]);
 
   const addItem: CartState["addItem"] = (item) => {
     setItems((prev) => {
@@ -102,7 +85,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     );
   };
 
-  const clear = () => setItems([]);
+  const clear = () => setItems(() => []);
 
   const { totalCount, totalPrice } = useMemo(() => {
     const count = items.reduce((sum, x) => sum + x.qty, 0);
