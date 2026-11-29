@@ -4,7 +4,17 @@ import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminTopbar } from "@/components/admin/AdminTopbar";
 import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
 import { AdminBodyLock } from "@/components/admin/AdminBodyLock";
+import { NotificationsProvider } from "@/components/admin/notifications/NotificationsProvider";
+import type { Metadata } from "next";
 import { css } from "styled-system/css";
+
+// Lets an admin add the dashboard to a phone's Home Screen, which an iPhone
+// requires before it will deliver alerts.
+export const metadata: Metadata = {
+  manifest: "/admin.webmanifest",
+  appleWebApp: { capable: true, title: "LV Admin" },
+  icons: { apple: "/icons/apple-touch-icon.png" },
+};
 
 const shellStyle = css({
   display: "flex",
@@ -52,6 +62,7 @@ export default async function AdminLayout({
   }
 
   return (
+    <NotificationsProvider>
     <div className={shellStyle}>
       <AdminBodyLock />
       <AdminSidebar />
@@ -63,5 +74,6 @@ export default async function AdminLayout({
       </div>
       <AdminCommandPalette />
     </div>
+    </NotificationsProvider>
   );
 }

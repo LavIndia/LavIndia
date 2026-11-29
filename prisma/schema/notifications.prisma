@@ -1,0 +1,83 @@
+// =========================================================================
+// NOTIFICATIONS DOMAIN
+//
+// One row per business event, written by the domain where it happened, in the
+// same transaction. What each administrator has done with it — read, deleted —
+// is kept per person, so one admin clearing their list changes nobody else's.
+//
+// Deliberately holds no foreign keys into other domains: a notification is a
+// snapshot (title, text, link) that stays readable after the order or product
+// it mentions has changed, and the module can be lifted out whole.
+// =========================================================================
+
+enum NotificationPriority {
+  CRITICAL
+  HIGH
+  NORMAL
+}
+
+enum NotificationCategory {
+  ORDERS
+  PAYMENTS
+  CUSTOMERS
+  PRODUCTS
+  INVENTORY
+  REVIEWS
+  OFFERS
+}
+
+model Notification {
+  id        String               @id @default(cuid())
+  /// The event, e.g. "order.placed".
+  type      String
+  category  NotificationCategory
+  priority  NotificationPriority
+  title     String
+  body      String
+  /// What the admin recognises it by: an order number, a SKU, a name.
+  reference String?
+  /// The admin screen that shows the record.
+  href      String?
+  /// Who caused it. Their own action does not show as unread to them.
+  actorId   String?
+  /// One business event, one row — however often it is reported.
+  dedupeKey String               @unique
+  /// When it was pushed to admins' devices. Null means not yet.
+  pushedAt  DateTime?
+  createdAt DateTime             @default(now())
+
+  receipts NotificationReceipt[]
+
+  @@index([createdAt, id])
+  @@index([category, createdAt])
+  @@index([pushedAt, createdAt])
+  @@map("notifications")
+}
+
+/// One administrator's state for one notification. No row means untouched.
+model NotificationReceipt {
+  notificationId String
+  userId         String
+  readAt         DateTime?
+  deletedAt      DateTime?
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@id([notificationId, userId])
+  @@index([userId])
+  @@map("notification_receipts")
+}
+
+/// A browser or phone an administrator has allowed to receive alerts.
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}

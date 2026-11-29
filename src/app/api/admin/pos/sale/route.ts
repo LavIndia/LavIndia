@@ -5,6 +5,7 @@
  * stock movement and the invoice all happen inside one transaction there, so
  * this route has nothing to coordinate.
  */
+import { pushAfterResponse } from "@/lib/push-after-response";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { apiHandler } from "@/lib/api-handler";
@@ -155,5 +156,6 @@ export const POST = apiHandler(async (req: NextRequest) => {
   // online order does, so it drops the same caches.
   revalidateStockViews();
   revalidateTag(BESTSELLERS_TAG);
+  pushAfterResponse();
   return NextResponse.json({ success: true, sale: publicSale });
 });

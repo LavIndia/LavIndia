@@ -1,3 +1,4 @@
+import { publish, storeEvents } from "@/modules/notifications";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcryptjs";
@@ -104,6 +105,8 @@ export async function POST(req: Request) {
         password: hashedPassword,
       },
     });
+
+    await publish(prisma, storeEvents.customerRegistered({ id: user.id, name: user.name, contact: user.email ?? user.mobile }));
 
     return NextResponse.json(
       {

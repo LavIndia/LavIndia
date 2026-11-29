@@ -14,7 +14,8 @@
 import { z } from "zod";
 import type { Tx } from "../_shared/db";
 import { DomainError } from "../_shared/errors";
-import { REFUND_METHODS, type RefundMethodCode } from "./order-labels";
+import { REFUND_METHODS, refundMethodLabel, type RefundMethodCode } from "./order-labels";
+import { orderEvents, publish } from "../notifications";
 import { canRecordRefund } from "./refund-state";
 
 export const refundInputSchema = z.object({
@@ -34,10 +35,16 @@ export type RefundInput = z.infer<typeof refundInputSchema>;
  * Saves the refund onto the order's payment. Runs in the caller's
  * transaction, after the status change, so it sees the order as it now is.
  */
-export async function recordRefund(tx: Tx, orderId: string, input: RefundInput) {
+export async function recordRefund(tx: Tx, orderId: string, input: RefundInput, actorId?: string) {
   const order = await tx.order.findUnique({
     where: { id: orderId },
-    select: { status: true, paymentStatus: true, payment: { select: { amountCents: true } } },
+    select: {
+      status: true,
+      paymentStatus: true,
+      orderNumber: true,
+      customerName: true,
+      payment: { select: { amountCents: true } },
+    },
   });
   if (!order) throw new DomainError("ORDER_NOT_FOUND", "That order no longer exists");
   if (!order.payment || !canRecordRefund({ status: order.status, paymentStatus: order.paymentStatus })) {
@@ -51,6 +58,9 @@ export async function recordRefund(tx: Tx, orderId: string, input: RefundInput) 
       paidCents: order.payment.amountCents,
     });
   }
+
+  const ref = { id: orderId, orderNumber: order.orderNumber, customerName: order.customerName, amountCents: order.payment.amountCents };
+  await publish(tx, orderEvents.refundRecorded(ref, input.amountCents, refundMethodLabel(input.method), actorId));
 
   return tx.payment.update({
     where: { orderId },

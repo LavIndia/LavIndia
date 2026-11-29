@@ -5,6 +5,7 @@ import { removePublicAsset } from "@/lib/imagekit-admin";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { deleteProduct, enforceVariantInvariants, normaliseTags, setProductRetired } from "@/modules/catalog";
+import { publish, storeEvents } from "@/modules/notifications";
 import { isDomainError, toErrorResponse } from "@/modules/_shared/errors";
 import { VariantHasStockError } from "@/lib/product-variant-guards";
 import { applyImageEdits, applyVariantEdits } from "@/lib/product-edit";
@@ -196,6 +197,10 @@ export async function PATCH(
       },
     });
 
+    const note =
+      retired === true ? "Retired" : productFields.isPublished === false || productFields.isActive === false ? "No longer on sale" : undefined;
+    await publish(prisma, storeEvents.productUpdated({ id: product.id, name: product.name, note }, session.user.id!));
+
     revalidateTag("products");
     revalidateTag("homepage");
 
@@ -280,6 +285,8 @@ export async function DELETE(
         auditError,
       );
     }
+
+    await publish(prisma, storeEvents.productRemoved({ id: deletion.productId, name: deletion.productName }, session.user.id!));
 
     revalidateTag("products");
     revalidateTag("homepage");

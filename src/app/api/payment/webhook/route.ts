@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidateStockViews } from "@/lib/catalog-cache";
 import { isValidWebhookSignature, webhookSecret } from "@/modules/payments/razorpay/config";
 import { handleWebhookEvent, type WebhookEvent } from "@/modules/payments/razorpay/webhook-events";
+import { pushAfterResponse } from "@/lib/push-after-response";
 
 // Razorpay calls this server-to-server. Never cached, and the body must be
 // read raw: the signature is over the exact bytes, not over parsed JSON.
@@ -28,6 +29,7 @@ export async function POST(req: NextRequest) {
   try {
     const result = await handleWebhookEvent(event);
     if (result === "settled") revalidateStockViews();
+    pushAfterResponse();
     return NextResponse.json({ received: true, result });
   } catch (error) {
     // 500 so Razorpay retries: a payment that could not be recorded must not

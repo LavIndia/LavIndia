@@ -1,3 +1,4 @@
+import { pushAfterResponse } from "@/lib/push-after-response";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateStockViews } from "@/lib/catalog-cache";
 import { inventoryService } from "@/modules/inventory";
@@ -54,5 +55,6 @@ export async function GET(request: NextRequest) {
   // that never ran look identical in a log otherwise.
   // Released holds put stock back on sale, so the listings must be told.
   if (released > 0) revalidateStockViews();
+  pushAfterResponse();
   return NextResponse.json({ released, limit, sweptAt: new Date().toISOString() });
 }

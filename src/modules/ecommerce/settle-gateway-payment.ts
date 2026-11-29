@@ -31,6 +31,8 @@ import { billingService } from "../billing/billing-service";
 import { changeOrderStatus } from "../orders/order-status";
 import { PAID_AFTER_CANCELLATION } from "../orders/refund-state";
 import { countOrderRedemption } from "../promotions";
+import { orderPaidCents } from "../analytics/paid-amount";
+import { orderEvents, publish, type OrderRef } from "../notifications";
 import { takePaidOrderStock } from "./paid-order-stock";
 
 export interface GatewayPayment {
@@ -64,13 +66,15 @@ interface Locked {
 }
 
 async function lockOrder(tx: Tx, orderId: string): Promise<Locked> {
-  const [row] = await tx.$queryRaw<Locked[]>(Prisma.sql`
-    SELECT o."status", o."paymentStatus", p."razorpayPaymentId"
-      FROM "orders" o LEFT JOIN "payments" p ON p."orderId" = o."id"
-     WHERE o."id" = ${orderId} FOR UPDATE OF o
+  const [row] = await tx.$queryRaw<Array<Omit<Locked, "razorpayPaymentId">>>(Prisma.sql`
+    SELECT "status", "paymentStatus" FROM "orders" WHERE "id" = ${orderId} FOR UPDATE
   `);
   if (!row) throw new DomainError("ORDER_NOT_FOUND", "That order no longer exists");
-  return row;
+  // Read only once the lock is held. Joined into the locking query, a caller
+  // that had to wait would see the payment as it was before the other one
+  // settled it, and report its own payment as a second one.
+  const payment = await tx.payment.findUnique({ where: { orderId }, select: { razorpayPaymentId: true } });
+  return { ...row, razorpayPaymentId: payment?.razorpayPaymentId ?? null };
 }
 
 /** The payment row's gateway fields, written the same way on every path. */
@@ -96,6 +100,15 @@ function paymentData(payment: GatewayPayment, lateNote?: string): Prisma.Payment
   };
 }
 
+/** What a notification names an order by. */
+async function orderRef(tx: Tx, orderId: string): Promise<OrderRef> {
+  const o = await tx.order.findUniqueOrThrow({
+    where: { id: orderId },
+    select: { orderNumber: true, customerName: true, totalCents: true, discountCents: true, shippingCents: true, codFeeCents: true, taxCents: true, taxIncluded: true },
+  });
+  return { id: orderId, orderNumber: o.orderNumber, customerName: o.customerName, amountCents: orderPaidCents(o) };
+}
+
 /** Records money that arrived for an order that can no longer be fulfilled. */
 async function recordLatePayment(tx: Tx, payment: GatewayPayment, description: string) {
   await tx.payment.update({ where: { orderId: payment.orderId }, data: paymentData(payment, description) });
@@ -106,6 +119,7 @@ async function recordLatePayment(tx: Tx, payment: GatewayPayment, description: s
   await tx.orderTracking.create({
     data: { orderId: payment.orderId, status: "Payment received — refund owed", description, updatedBy: "system" },
   });
+  await publish(tx, orderEvents.latePayment(await orderRef(tx, payment.orderId), payment.razorpayPaymentId));
 }
 
 /** A second payment for an order that is already paid: noted, never applied. */
@@ -134,6 +148,7 @@ async function recordDuplicatePayment(tx: Tx, payment: GatewayPayment): Promise<
       updatedBy: "system",
     },
   });
+  await publish(tx, orderEvents.duplicatePayment(await orderRef(tx, payment.orderId), payment.razorpayPaymentId));
 }
 
 async function settleOpenOrder(tx: Tx, payment: GatewayPayment): Promise<void> {
@@ -165,6 +180,7 @@ async function settleOpenOrder(tx: Tx, payment: GatewayPayment): Promise<void> {
   // The order is real now, so its offers count against their limits.
   await countOrderRedemption(tx, orderId);
   await billingService.issueInvoiceForOrder(OrderId(orderId), undefined, tx);
+  await publish(tx, orderEvents.paid(await orderRef(tx, orderId)));
 }
 
 export async function settleGatewayPayment(payment: GatewayPayment): Promise<SettleOutcome> {

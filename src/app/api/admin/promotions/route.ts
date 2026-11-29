@@ -8,6 +8,8 @@ import { requireAdmin } from "@/lib/require-admin";
 import { createAuditLog } from "@/lib/audit";
 import { revalidatePromotions } from "@/lib/promotions-cache";
 import { createPromotion, listPromotions, statusOf } from "@/modules/promotions";
+import { publish, storeEvents } from "@/modules/notifications";
+import { prisma } from "@/lib/prisma";
 
 export const GET = apiHandler(async () => {
   await requireAdmin("catalog:write");
@@ -26,6 +28,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     entityId: row.id,
     metadata: { name: row.name },
   });
+  await publish(prisma, storeEvents.offerCreated(row, actor.id));
   revalidatePromotions();
   return NextResponse.json({ promotion: row });
 });

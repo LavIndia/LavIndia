@@ -134,6 +134,7 @@ export const SALES_HELP: HelpEntry[] = [
     ],
     notes: [
       "A counter sale is finished the moment it is paid: Paid and Delivered, with its invoice already issued.",
+      "N to ship in the top bar opens this list showing Online orders at Processing, those waiting to be packed and sent. The count falls as you move each one on, for example to Shipped.",
       "Website cash on delivery orders start at Processing, with payment Awaiting. Marking one Delivered marks it Paid.",
       "Moving an order to Cancelled or Refunded puts its pieces back in stock (shown as Returned in Stock Movements) and gives back its offer uses — once only, however many times you change it. A held piece on an unpaid website order is released. Payment changes too: an unpaid order shows Failed, and a refunded paid order shows Refunded. A paid order that is only Cancelled stays Paid until you mark it Refunded. No money is sent back automatically — refund the client yourself.",
       "Cancelling or refunding an order that has an invoice issues a credit note (CN/yy-yy/nnnnnn) that cancels the invoice in full; you are asked to confirm first. The invoice itself is never changed. This cannot be undone, and the order cannot be reopened afterwards — place a new order instead.",

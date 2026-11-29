@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { z } from "zod";
 import { inventoryService } from "@/modules/inventory";
 import { importProductRow } from "@/lib/product-import";
+import { publish, storeEvents } from "@/modules/notifications";
 
 const bulkProductSchema = z.object({
   products: z.array(
@@ -97,6 +98,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (successCount > 0) {
+      await publish(prisma, storeEvents.productsImported(successCount, session.user.id!));
       revalidateTag("products");
       revalidateTag("homepage");
     }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Bell,
   LayoutDashboard,
   Package,
   FolderTree,
@@ -36,6 +37,7 @@ type Command = {
 
 const DESTINATIONS: Command[] = [
   { id: "dashboard", label: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
+  { id: "notifications", label: "Notifications", href: "/admin/notifications", icon: Bell },
   { id: "analytics", label: "Analytics", href: "/admin/analytics", icon: BarChart3 },
   { id: "products", label: "Products", href: "/admin/products", icon: Package },
   { id: "categories", label: "Categories", href: "/admin/categories", icon: FolderTree },

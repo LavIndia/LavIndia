@@ -13,6 +13,8 @@ import { priceCart } from "@/lib/cart-quote";
 import { recordGstAudit, recordGstAuditSafely } from "@/modules/gst";
 import { DELIVERY_RATES_SELECT, onlinePaymentInstrument, shippingCentsFor } from "@/lib/online-charges";
 import { z } from "zod";
+import { orderEvents, publish } from "@/modules/notifications";
+import { pushAfterResponse } from "@/lib/push-after-response";
 
 // The client sends WHAT it wants, never what it costs. Every price, offer,
 // tax and fee is worked out here, the same way the cart and checkout showed
@@ -219,6 +221,10 @@ export async function POST(req: NextRequest) {
           });
         }
 
+        // The shop hears of the order exactly when it exists.
+        const ref = { id: newOrder.id, orderNumber: newOrder.orderNumber, customerName: address.fullName, amountCents: grandTotalCents };
+        await publish(tx, validated.paymentMethod === "cod" ? orderEvents.codPlaced(ref) : orderEvents.awaitingPayment(ref));
+
         return newOrder;
       },
       { timeout: 20_000 },
@@ -234,6 +240,7 @@ export async function POST(req: NextRequest) {
     // so the listings and product pages are dropped too.
     revalidateTag(BESTSELLERS_TAG);
     revalidateStockViews();
+    pushAfterResponse();
 
     const orderWithDetails = await prisma.order.findUnique({
       where: { id: order.id },

@@ -19,6 +19,8 @@ import { issueCreditNoteForOrder } from "../billing/credit-notes/credit-note-ser
 import { withdrawSoldOutRetiredProducts } from "../catalog";
 import { retakeOrderStock, returnOrderStock } from "../inventory";
 import { countOrderRedemption, releaseOrderRedemption } from "../promotions/repository";
+import { orderPaidCents } from "../analytics/paid-amount";
+import { orderEvents, publish } from "../notifications";
 import { assertReinstatable } from "./order-closure";
 
 const CLOSED: readonly OrderStatus[] = ["CANCELLED", "REFUNDED"];
@@ -84,6 +86,20 @@ export async function changeOrderStatus(
   });
   if (paymentStatus !== current.paymentStatus) {
     await tx.payment.updateMany({ where: { orderId }, data: { status: paymentStatus } });
+  }
+
+  if (status !== current.status) {
+    const ref = {
+      id: orderId,
+      orderNumber: updated.orderNumber,
+      customerName: updated.customerName ?? updated.user?.name,
+      amountCents: orderPaidCents(updated),
+    };
+    await publish(tx, [
+      orderEvents.statusChanged(ref, status, updated.updatedAt, actorId),
+      // A system cancellation follows a late payment, which is already reported.
+      ...(status === "CANCELLED" && paymentStatus === "COMPLETED" && actorId !== "system" ? [orderEvents.refundOwed(ref)] : []),
+    ]);
   }
 
   if (CLOSED.includes(status)) {

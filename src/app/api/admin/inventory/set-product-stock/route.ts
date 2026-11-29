@@ -11,6 +11,7 @@
  * and silently pushing it all onto one option would be wrong in a way nobody
  * would notice until they counted the shelf.
  */
+import { pushAfterResponse } from "@/lib/push-after-response";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateStockViews } from "@/lib/catalog-cache";
 import { z } from "zod";
@@ -94,6 +95,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     variantIds: movements.map((m) => m.variantId),
   });
   revalidateStockViews();
+  pushAfterResponse();
   return NextResponse.json({
     success: true,
     quantity: movements[0]?.afterQuantity ?? input.quantity,

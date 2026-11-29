@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { publish, storeEvents } from "@/modules/notifications";
+import { pushAfterResponse } from "@/lib/push-after-response";
 
 async function resolveProductId(slug: string) {
   const product = await prisma.product.findFirst({
@@ -102,6 +104,15 @@ export async function POST(
       isVerifiedPurchase: !!hasPurchased,
     },
   });
+
+  const product = await prisma.product.findUnique({ where: { id: productId }, select: { name: true, slug: true } });
+  if (product) {
+    await publish(
+      prisma,
+      storeEvents.review({ id: review.id, rating, comment, productName: product.name, productSlug: product.slug, customerName: session.user.name ?? null }),
+    );
+    pushAfterResponse();
+  }
 
   return NextResponse.json({ success: true, review });
 }

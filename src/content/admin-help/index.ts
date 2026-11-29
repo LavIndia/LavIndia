@@ -12,11 +12,13 @@ import { OFFERS_HELP } from "./offers";
 import { GST_HELP } from "./gst";
 import { SYSTEM_HELP } from "./system";
 import { HELP_PAGE_HELP } from "./help-page";
+import { NOTIFICATIONS_HELP } from "./notifications";
 
 export type { HelpEntry, HelpItem, HelpSection } from "./types";
 
 export const ADMIN_HELP: HelpEntry[] = [
   ...OVERVIEW_HELP,
+  ...NOTIFICATIONS_HELP,
   ...CATALOG_HELP,
   ...INVENTORY_HELP,
   ...SALES_HELP,

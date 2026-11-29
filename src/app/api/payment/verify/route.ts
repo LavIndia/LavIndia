@@ -6,6 +6,8 @@ import { settleGatewayPayment } from "@/modules/ecommerce";
 import { revalidateStockViews } from "@/lib/catalog-cache";
 import { isValidCheckoutSignature } from "@/modules/payments/razorpay/config";
 import { fetchPaymentInstrument } from "@/modules/payments/razorpay/payment-details";
+import { orderEvents, publish } from "@/modules/notifications";
+import { pushAfterResponse } from "@/lib/push-after-response";
 
 const bodySchema = z.object({
   razorpay_order_id: z.string().min(1),
@@ -29,7 +31,12 @@ export async function POST(req: NextRequest) {
 
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      select: { userId: true, payment: { select: { razorpayOrderId: true } } },
+      select: {
+        userId: true,
+        orderNumber: true,
+        customerName: true,
+        payment: { select: { razorpayOrderId: true, amountCents: true } },
+      },
     });
     // Someone else's order answers exactly like a missing one.
     if (!order || order.userId !== session.user.id) {
@@ -51,6 +58,11 @@ export async function POST(req: NextRequest) {
         where: { orderId },
         data: { errorCode: "SIGNATURE_MISMATCH", errorDescription: "Payment signature verification failed" },
       });
+      await publish(
+        prisma,
+        orderEvents.signatureMismatch({ id: orderId, orderNumber: order.orderNumber, customerName: order.customerName, amountCents: order.payment.amountCents }),
+      );
+      pushAfterResponse();
       return NextResponse.json({ error: "Payment verification failed", verified: false }, { status: 400 });
     }
 
@@ -71,6 +83,7 @@ export async function POST(req: NextRequest) {
     });
 
     revalidateStockViews();
+    pushAfterResponse();
 
     if (outcome === "CLOSED") {
       return NextResponse.json({

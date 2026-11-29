@@ -11,6 +11,7 @@
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { Adapter } from "next-auth/adapters";
 import { prisma } from "@/lib/prisma";
+import { publish, storeEvents } from "@/modules/notifications";
 
 /** Letters, numbers and underscores, 3–20 characters — the same rule as signup. */
 function usernameBase(email: string | null | undefined, name: string | null | undefined): string {
@@ -35,7 +36,7 @@ export function lavIndiaAdapter(): Adapter {
     ...PrismaAdapter(prisma),
     async createUser({ id: _id, image, name, email, emailVerified }) {
       void _id;
-      return prisma.user.create({
+      const user = await prisma.user.create({
         data: {
           name,
           email,
@@ -43,7 +44,9 @@ export function lavIndiaAdapter(): Adapter {
           profilePicture: image ?? null,
           username: await uniqueUsername(email, name),
         },
-      }) as never;
+      });
+      await publish(prisma, storeEvents.customerRegistered({ id: user.id, name: user.name, contact: user.email }));
+      return user as never;
     },
   } as Adapter;
 }

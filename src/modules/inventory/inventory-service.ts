@@ -32,6 +32,7 @@ import { mutateLevel, peekAvailable } from "./stock/level-mutations";
 import { MUTATION_RULES, failsOnMissingReservation, type MutationRule } from "./stock/mutation-rules";
 import { assertValidLines, coalesceLines } from "./stock/stock-lines";
 import { openReceipt } from "./stock/receipts";
+import { raiseStockAlerts, toStockChange, type StockChange } from "./stock/stock-alerts";
 import {
   markReservationsConsumed,
   markReservationsReleased,
@@ -209,6 +210,7 @@ class InventoryService implements InventoryPort {
     context: MovementContext,
   ): Promise<MovementRecord[]> {
     const records: MovementRecord[] = [];
+    const changes: StockChange[] = [];
 
     for (const line of lines) {
       // A key is scoped per line, so a multi-line basket retried after a
@@ -276,11 +278,15 @@ class InventoryService implements InventoryPort {
         variantId: line.variantId,
         locationId: LocationId(movement.locationId),
       });
+      changes.push(toStockChange(movement.id, line.variantId, result));
     }
 
     // The named holds behind `reservedQuantity` are kept in step inside the
     // same transaction, so the aggregate and its detail can never disagree.
     await this.syncReservations(client, rule, lines, locationId, context);
+
+    // A new product's opening stock is not a piece coming "back" in stock.
+    await raiseStockAlerts(client, changes, { restocks: !context.reason?.startsWith("Opening stock") });
 
     return records;
   }

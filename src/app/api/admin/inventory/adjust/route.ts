@@ -4,6 +4,7 @@
  * A reason is required by the schema as well as by the service: stock never
  * changes in this system without a stated cause that survives in the ledger.
  */
+import { pushAfterResponse } from "@/lib/push-after-response";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateStockViews } from "@/lib/catalog-cache";
 import { z } from "zod";
@@ -69,5 +70,6 @@ export const POST = apiHandler(async (req: NextRequest) => {
     variantIds: movements.map((m) => m.variantId),
   });
   revalidateStockViews();
+  pushAfterResponse();
   return NextResponse.json({ success: true, movements });
 });

@@ -6,6 +6,7 @@ import { prisma, type Tx } from "../_shared/db";
 import { DomainError } from "../_shared/errors";
 import type { EnginePromotion } from "./contracts";
 import { toEnginePromotion, type PromotionRow } from "./mapping";
+import { raiseOfferLimitAlerts } from "./limit-alerts";
 
 export const PROMOTION_INCLUDE = {
   codes: { select: { code: true, batch: true, usedCount: true, usageLimit: true } },
@@ -146,6 +147,7 @@ export async function recordRedemption(
     return;
   }
   for (const offer of applied) await countUse(tx, offer, { guarded: true });
+  await raiseOfferLimitAlerts(tx, applied.map((offer) => offer.promotionId));
   await tx.order.update({ where: { id: orderId }, data: { promotionUsesCounted: true } });
 }
 
@@ -226,7 +228,9 @@ export async function countOrderRedemption(tx: Tx, orderId: string): Promise<voi
     data: { promotionUsesCounted: true },
   });
   if (claimed.count === 0) return;
-  for (const offer of await appliedOf(tx, orderId)) await countUse(tx, offer, { guarded: false });
+  const offers = await appliedOf(tx, orderId);
+  for (const offer of offers) await countUse(tx, offer, { guarded: false });
+  await raiseOfferLimitAlerts(tx, offers.map((offer) => offer.promotionId));
 }
 
 /** Gives an order's uses back when it is cancelled or refunded. Safe to call twice. */

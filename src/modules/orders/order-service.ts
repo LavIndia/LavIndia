@@ -19,6 +19,7 @@ import { GST_RATE_BPS } from "./pricing";
 import { type Quote } from "./quote";
 import { quoteCartWithGst, recordGstAudit } from "../gst";
 import { appliedSnapshot, persistOrderLines } from "./persist-lines";
+import { orderEvents, publish } from "../notifications";
 
 /**
  * Order numbers are date-stamped and random, not sequential.
@@ -209,6 +210,11 @@ class OrderService implements OrdersPort {
     await withdrawSoldOutRetiredProducts(client, {
       variantIds: lines.map((line) => line.variantId),
     });
+
+    if (input.source === "STORE") {
+      const ref = { id: order.id, orderNumber: order.orderNumber, customerName: input.customer?.name, amountCents: totals.grandTotalCents };
+      await publish(client, orderEvents.counterSale(ref, input.actorId));
+    }
 
     return {
       orderId: OrderId(order.id),

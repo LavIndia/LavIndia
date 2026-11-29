@@ -10,6 +10,7 @@ import { refundMethodLabel } from "@/modules/orders/order-labels";
 import { formatPaisa } from "@/modules/_shared/money";
 import { isDomainError, toErrorResponse } from "@/modules/_shared/errors";
 import { revalidateStockViews } from "@/lib/catalog-cache";
+import { pushAfterResponse } from "@/lib/push-after-response";
 
 const orderUpdateSchema = z.object({
   status: z.enum([
@@ -52,12 +53,13 @@ export async function PATCH(
     const { order, stockMoved } = await prisma.$transaction(
       async (tx) => {
         const changed = await changeOrderStatus(tx, id, status, session.user.id);
-        if (refund) await recordRefund(tx, id, refund);
+        if (refund) await recordRefund(tx, id, refund, session.user.id);
         return changed;
       },
       { timeout: 20_000 },
     );
     revalidatePromotions();
+    pushAfterResponse();
 
     // Create order tracking entry
     await prisma.orderTracking.create({

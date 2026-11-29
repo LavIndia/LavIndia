@@ -10,12 +10,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Bell, LogOut, User, ShoppingBag, Plus, Search } from "lucide-react";
+import { LogOut, User, ShoppingBag, Plus, Search } from "lucide-react";
 import { signOut } from "next-auth/react";
 import { useRouter, usePathname } from "next/navigation";
 import { css } from "styled-system/css";
 import { Suspense } from "react";
 import { HelpButton } from "@/components/admin/help/HelpButton";
+import { NotificationBell } from "@/components/admin/notifications/NotificationBell";
+import { stopDeviceAlerts } from "@/components/admin/notifications/use-push";
 
 interface AdminTopbarProps {
   user: {
@@ -137,9 +139,7 @@ export function AdminTopbar({ user }: AdminTopbarProps) {
           <HelpButton />
         </Suspense>
 
-        <Button variant="ghost" size="icon" className={css({ position: "relative" })}>
-          <Bell className={css({ height: "4", width: "4" })} />
-        </Button>
+        <NotificationBell />
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -170,6 +170,8 @@ export function AdminTopbar({ user }: AdminTopbarProps) {
             <DropdownMenuItem
               variant="destructive"
               onClick={async () => {
+                // A signed-out device must not keep receiving the shop's orders.
+                await stopDeviceAlerts().catch(() => {});
                 await signOut({ redirect: false });
                 window.location.assign("/");
               }}

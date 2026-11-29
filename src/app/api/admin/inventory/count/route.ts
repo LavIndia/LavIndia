@@ -10,6 +10,7 @@
  * down is ADJUSTMENT_OUT, unless the reason given is damage, which is its own
  * type so write-offs can be totalled separately at year end.
  */
+import { pushAfterResponse } from "@/lib/push-after-response";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateStockViews } from "@/lib/catalog-cache";
 import { z } from "zod";
@@ -73,6 +74,7 @@ export const POST = apiHandler(async (req: NextRequest) => {
     variantIds: movements.map((m) => m.variantId),
   });
   revalidateStockViews();
+  pushAfterResponse();
   return NextResponse.json({
     success: true,
     quantity: movements[0]?.afterQuantity ?? input.countedQuantity,

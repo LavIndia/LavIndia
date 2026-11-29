@@ -12,6 +12,7 @@
  */
 import { prisma } from "../../_shared/db";
 import { settleGatewayPayment } from "../../ecommerce";
+import { orderEvents, publish } from "../../notifications";
 import { describeInstrument } from "./payment-details";
 
 interface PaymentEntity {
@@ -69,7 +70,10 @@ async function settleCaptured(event: WebhookEvent, payment: PaymentEntity): Prom
 
   // The money must be what the order costs. A short or long payment is not
   // quietly accepted as "paid"; it is flagged for staff to look at.
-  const expected = await prisma.payment.findUnique({ where: { orderId }, select: { amountCents: true } });
+  const expected = await prisma.payment.findUnique({
+    where: { orderId },
+    select: { amountCents: true, order: { select: { orderNumber: true, customerName: true } } },
+  });
   if (!expected) return "ignored";
   if (payment.amount !== expected.amountCents) {
     await prisma.payment.update({
@@ -79,6 +83,8 @@ async function settleCaptured(event: WebhookEvent, payment: PaymentEntity): Prom
         errorDescription: `Gateway payment ${payment.id} was for ${payment.amount} paise; the order is for ${expected.amountCents}.`,
       },
     });
+    const ref = { id: orderId, ...expected.order, amountCents: expected.amountCents };
+    await publish(prisma, orderEvents.amountMismatch(ref, payment.id, payment.amount ?? 0));
     return "recorded";
   }
 
@@ -102,7 +108,16 @@ async function recordFailure(payment: PaymentEntity): Promise<WebhookResult> {
       errorDescription: payment.error_description ?? "The payment attempt failed",
     },
   });
-  return updated.count > 0 ? "recorded" : "ignored";
+  if (updated.count === 0) return "ignored";
+  const failed = await prisma.payment.findUnique({
+    where: { razorpayOrderId: payment.order_id },
+    select: { orderId: true, amountCents: true, order: { select: { orderNumber: true, customerName: true } } },
+  });
+  if (failed) {
+    const ref = { id: failed.orderId, ...failed.order, amountCents: failed.amountCents };
+    await publish(prisma, orderEvents.paymentFailed(ref, payment.id, payment.error_description ?? "The payment attempt failed"));
+  }
+  return "recorded";
 }
 
 export async function handleWebhookEvent(event: WebhookEvent): Promise<WebhookResult> {

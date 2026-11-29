@@ -86,6 +86,7 @@ export const OVERVIEW_HELP: HelpEntry[] = [
       },
     ],
     notes: [
+      "N to ship in the top bar counts website orders at Processing, waiting to be packed and sent. Select it to open them; it turns red when the oldest was placed more than 24 hours ago.",
       "The dashboard is read-only, and the rows in Recent Orders cannot be clicked. To change an order, open it from Orders.",
       "Counter sales are recorded as Delivered the moment the bill is taken, so they count in Sales this month straight away.",
       "Website orders paid by UPI or Card count once payment is confirmed and they move to Processing. Cash on delivery orders go straight to Processing, so they count before the cash is collected.",

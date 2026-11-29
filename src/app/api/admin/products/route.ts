@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { listAdminProducts } from "@/lib/admin-product-list";
 import { z } from "zod";
 import { createProductInTx } from "@/modules/catalog";
+import { publish, storeEvents } from "@/modules/notifications";
 
 const PRODUCTS_PAGE_SIZE = 20;
 
@@ -167,6 +168,7 @@ export async function POST(req: NextRequest) {
         metadata: { productName: product.name },
       },
     });
+    await publish(prisma, storeEvents.productCreated(product, session.user.id!));
 
     revalidateTag("products");
     revalidateTag("homepage");

@@ -20,6 +20,7 @@ export type {
 export { orderService } from "./order-service";
 export { changeOrderStatus, paymentStatusAfter } from "./order-status";
 export { recordRefund, refundInputSchema } from "./order-refund";
+export { ordersAwaitingShipment } from "./shipping-queue";
 export type { RefundInput } from "./order-refund";
 export {
   canRecordRefund,
