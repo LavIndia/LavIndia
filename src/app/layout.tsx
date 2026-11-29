@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Inter, Geist_Mono } from "next/font/google";
+import "./fonts/fonts.css";
 import "./globals.css";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { SessionProvider } from "@/components/auth/SessionProvider";
@@ -13,22 +13,6 @@ import { css } from "styled-system/css";
 const bodyStyle = css({
   fontFamily: "body",
   fontSmoothing: "antialiased",
-});
-
-const display = Playfair_Display({
-  variable: "--font-display",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-});
-
-const body = Inter({
-  variable: "--font-body",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
 });
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -76,11 +60,7 @@ export default async function RootLayout({
   ]);
 
   return (
-    <html
-      lang="en"
-      className={`${display.variable} ${body.variable} ${geistMono.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="en" suppressHydrationWarning>
       <body className={bodyStyle} suppressHydrationWarning>
         <SiteSettingsProvider
           value={{
